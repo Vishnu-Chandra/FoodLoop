@@ -1,89 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { Wrapper, Status } from '@googlemaps/react-wrapper';
-
-const render = (status) => {
-  switch (status) {
-    case Status.LOADING:
-      return <div className="flex items-center justify-center h-64 bg-gray-100 rounded-lg">
-        <div className="text-gray-600">Loading map...</div>
-      </div>;
-    case Status.FAILURE:
-      return <div className="flex items-center justify-center h-64 bg-red-100 rounded-lg">
-        <div className="text-red-600">Error loading map. Please check your API key.</div>
-      </div>;
-    default:
-      return null;
-  }
-};
-
-const MapComponent = ({ center, zoom, onLocationSelect, selectedLocation }) => {
-  const ref = useRef(null);
-  const [map, setMap] = useState(null);
-  const [marker, setMarker] = useState(null);
-
-  useEffect(() => {
-    if (ref.current && !map) {
-      const newMap = new window.google.maps.Map(ref.current, {
-        center,
-        zoom,
-        mapTypeControl: true,
-        streetViewControl: true,
-        fullscreenControl: true,
-      });
-      setMap(newMap);
-    }
-  }, [ref, map, center, zoom]);
-
-  useEffect(() => {
-    if (map && onLocationSelect) {
-      const clickListener = map.addListener('click', (event) => {
-        const location = {
-          lat: event.latLng.lat(),
-          lng: event.latLng.lng(),
-        };
-        onLocationSelect(location);
-      });
-
-      return () => {
-        window.google.maps.event.removeListener(clickListener);
-      };
-    }
-  }, [map, onLocationSelect]);
-
-  useEffect(() => {
-    if (map && selectedLocation) {
-      // Remove existing marker
-      if (marker) {
-        marker.setMap(null);
-      }
-
-      // Add new marker
-      const newMarker = new window.google.maps.Marker({
-        position: selectedLocation,
-        map,
-        title: 'Selected Location',
-        draggable: true,
-      });
-
-      // Update location when marker is dragged
-      const dragListener = newMarker.addListener('dragend', (event) => {
-        const location = {
-          lat: event.latLng.lat(),
-          lng: event.latLng.lng(),
-        };
-        onLocationSelect(location);
-      });
-
-      setMarker(newMarker);
-
-      return () => {
-        window.google.maps.event.removeListener(dragListener);
-      };
-    }
-  }, [map, selectedLocation, onLocationSelect]);
-
-  return <div ref={ref} className="w-full h-48 rounded-lg" />;
-};
+import React, { useState, useCallback, useEffect } from 'react';
 
 const LocationPicker = ({ 
   onLocationChange, 
@@ -93,90 +8,43 @@ const LocationPicker = ({
 }) => {
   const [selectedLocation, setSelectedLocation] = useState(initialLocation);
   const [address, setAddress] = useState('');
-  const [useGoogleMaps, setUseGoogleMaps] = useState(false);
+  const [locating, setLocating] = useState(false);
 
-  const defaultCenter = { lat: 28.6139, lng: 77.2090 }; // Delhi, India
-  const defaultZoom = 13;
-
-  // Check if Google Maps is available
-  useEffect(() => {
-    if (window.google && window.google.maps) {
-      setUseGoogleMaps(true);
-    } else {
-      setUseGoogleMaps(false);
-      // Set a default location if Google Maps is not available
-      const defaultLocation = { lat: 28.6139, lng: 77.2090 };
-      setSelectedLocation(defaultLocation);
-      setAddress('Delhi, India');
-      onLocationChange({
-        coordinates: defaultLocation,
-        address: 'Delhi, India',
-      });
+  // Use browser geolocation to set current position
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      alert('Geolocation is not supported by your browser');
+      return;
     }
-  }, [onLocationChange]);
 
-  const handleLocationSelect = useCallback((location) => {
-    setSelectedLocation(location);
-    
-    // Reverse geocoding to get address
-    if (window.google && window.google.maps) {
-      const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location }, (results, status) => {
-        if (status === 'OK' && results[0]) {
-          const address = results[0].formatted_address;
-          setAddress(address);
-          onLocationChange({
-            coordinates: location,
-            address: address,
-          });
-        } else {
-          // Fallback address if geocoding fails
-          const fallbackAddress = `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`;
-          setAddress(fallbackAddress);
-          onLocationChange({
-            coordinates: location,
-            address: fallbackAddress,
-          });
-        }
-      });
-    } else {
-      // Fallback address if Google Maps is not available
-      const fallbackAddress = `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`;
-      setAddress(fallbackAddress);
-      onLocationChange({
-        coordinates: location,
-        address: fallbackAddress,
-      });
-    }
-  }, [onLocationChange]);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setSelectedLocation(location);
+        const coordinates = `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`;
+        setAddress(coordinates);
+        onLocationChange({ coordinates: location, address: coordinates });
+        setLocating(false);
+      },
+      (err) => {
+        console.error('Geolocation error:', err);
+        setLocating(false);
+        alert('Unable to retrieve your location. Please allow location access and try again.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const handleAddressChange = (e) => {
     const newAddress = e.target.value;
     setAddress(newAddress);
     
-    // Always update the location change with the address, even if geocoding fails
+    // Update the location change with the address
     onLocationChange({
       coordinates: selectedLocation || { lat: 0, lng: 0 },
       address: newAddress,
     });
-    
-    // Geocoding to get coordinates from address
-    if (window.google && window.google.maps && newAddress.trim()) {
-      const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ address: newAddress }, (results, status) => {
-        if (status === 'OK' && results[0]) {
-          const location = {
-            lat: results[0].geometry.location.lat(),
-            lng: results[0].geometry.location.lng(),
-          };
-          setSelectedLocation(location);
-          onLocationChange({
-            coordinates: location,
-            address: newAddress,
-          });
-        }
-      });
-    }
   };
 
   return (
@@ -192,31 +60,31 @@ const LocationPicker = ({
           type="text"
           value={address}
           onChange={handleAddressChange}
-          placeholder="Enter address or click on map to select location"
+          placeholder="Enter address or use current location button"
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         />
+        <div className="mt-2 flex items-center space-x-2">
+          <button
+            type="button"
+            onClick={useCurrentLocation}
+            className="inline-flex items-center px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
+          >
+            {locating ? 'Locating...' : 'Use my current location'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedLocation(null);
+              setAddress('');
+              onLocationChange({ coordinates: null, address: '' });
+            }}
+            className="inline-flex items-center px-3 py-1 bg-gray-200 text-sm rounded-lg hover:bg-gray-300"
+          >
+            Clear
+          </button>
+        </div>
       </div>
 
-      {/* Map */}
-      <div className="border border-gray-300 rounded-lg overflow-hidden">
-        {useGoogleMaps ? (
-          <Wrapper apiKey={process.env.REACT_APP_GOOGLE_MAPS_API_KEY} render={render}>
-            <MapComponent
-              center={selectedLocation || defaultCenter}
-              zoom={defaultZoom}
-              onLocationSelect={handleLocationSelect}
-              selectedLocation={selectedLocation}
-            />
-          </Wrapper>
-        ) : (
-          <div className="h-48 bg-gray-100 flex items-center justify-center">
-            <div className="text-center">
-              <p className="text-gray-600 mb-2">Google Maps not available</p>
-              <p className="text-sm text-gray-500">Please enter address manually above</p>
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* Selected Location Info */}
       {selectedLocation && (
@@ -235,7 +103,7 @@ const LocationPicker = ({
 
       {/* Instructions */}
       <div className="text-xs text-gray-500 bg-gray-50 p-2 rounded">
-        💡 Type an address or click on the map to select location. Drag marker to adjust.
+        💡 Type an address manually or use your current location button to get coordinates.
       </div>
     </div>
   );

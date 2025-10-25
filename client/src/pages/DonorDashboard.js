@@ -6,7 +6,6 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import LiveTrackingMap from '../components/LiveTrackingMap';
-import TestMap from '../components/TestMap';
 import useRealtimeUpdates from '../hooks/useRealtimeUpdates';
 
 const DonorDashboard = () => {
@@ -320,11 +319,6 @@ const DonorDashboard = () => {
           </button>
         </div>
 
-        {/* Test Map Section */}
-        <div className="mb-8 bg-white p-6 rounded-lg shadow-md">
-          <h2 className="text-xl font-semibold mb-4">Map Test</h2>
-          <TestMap />
-        </div>
 
         {myDonations.length === 0 ? (
           <div className="text-center mt-10">

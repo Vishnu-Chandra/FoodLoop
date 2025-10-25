@@ -111,13 +111,30 @@ const LiveTrackingMap = ({
   const bounds = getBounds();
   const center = getMapCenter();
 
+  // Ensure Leaflet properly renders when the map container becomes visible or center/bounds change
+  useEffect(() => {
+    if (map) {
+      // Invalidate size and optionally fit bounds after a short delay
+      setTimeout(() => {
+        try {
+          map.invalidateSize();
+          if (bounds) {
+            map.fitBounds(bounds.pad(0.1));
+          }
+        } catch (e) {
+          // ignore
+        }
+      }, 150);
+    }
+  }, [map, center, bounds]);
+
   // Check if we have any valid coordinates
   const hasValidCoordinates = isValidCoordinate(pickupLocation) || 
                               isValidCoordinate(deliveryLocation) || 
                               isValidCoordinate(currentLocation);
 
   // For testing purposes, always show map with default coordinates if no valid coordinates
-  const shouldShowMap = hasValidCoordinates || true; // Force show map for debugging
+  const shouldShowMap = hasValidCoordinates; // Only show map when we have valid coordinates
 
   // Debug logging
   console.log('LiveTrackingMap render:', {
@@ -147,7 +164,13 @@ const LiveTrackingMap = ({
           className="h-full w-full rounded-lg"
           style={{ height: '256px', width: '100%' }}
           ref={mapRef}
-          whenCreated={setMap}
+          whenCreated={(m) => {
+            setMap(m);
+            // Invalidate size after a short delay to ensure map renders correctly inside modal
+            setTimeout(() => {
+              try { m.invalidateSize(); } catch (e) { /* ignore */ }
+            }, 200);
+          }}
         >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
