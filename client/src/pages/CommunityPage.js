@@ -4,7 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import { FaHeart, FaRegHeart, FaRegComment, FaShareSquare } from 'react-icons/fa';
 
 const CommunityPage = () => {
-  const { user } = useContext(AuthContext);
+  const { user, loading: authLoading } = useContext(AuthContext);
   const [posts, setPosts] = useState([]);
   const [postText, setPostText] = useState('');
   const [postImage, setPostImage] = useState(null);
@@ -74,8 +74,20 @@ const CommunityPage = () => {
     }
   };
 
-  if (loading) {
+  if (loading || authLoading) {
     return <div className="text-center mt-8">Loading community feed...</div>;
+  }
+
+  // Check if user is logged in
+  if (!user) {
+    return (
+      <div className="text-center mt-8">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <h2 className="text-xl font-semibold text-red-800 mb-2">Authentication Required</h2>
+          <p className="text-red-600">Please log in to access the community feed.</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -116,7 +128,7 @@ const CommunityPage = () => {
       {/* Posts Feed */}
       <div className="space-y-6">
         {posts.map(post => {
-          const isLikedByUser = post.likes.includes(user._id);
+          const isLikedByUser = user && post.likes.includes(user._id);
           return (
             <div key={post._id} className="bg-white p-4 rounded-lg shadow-md">
               <div className="flex items-center mb-2">

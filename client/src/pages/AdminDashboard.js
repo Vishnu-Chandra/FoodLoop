@@ -21,6 +21,7 @@ const AdminDashboard = () => {
   const [activeDeliveries, setActiveDeliveries] = useState([]);
   const [selectedDelivery, setSelectedDelivery] = useState(null);
   const [showDeliveryTracking, setShowDeliveryTracking] = useState(false);
+  const [creatingSampleNGOs, setCreatingSampleNGOs] = useState(false);
   
   // Real-time updates for all active deliveries
   const {
@@ -94,6 +95,28 @@ const AdminDashboard = () => {
     } catch (err) {
       console.error('Error updating user status:', err);
       alert('Failed to update user status');
+    }
+  };
+
+  const handleCreateSampleNGOs = async () => {
+    try {
+      setCreatingSampleNGOs(true);
+      const response = await api.post('/admin/create-sample-ngos');
+      
+      if (response.data.totalCreated > 0) {
+        setError('');
+        // Refresh users list
+        await fetchData();
+        alert(`Successfully created ${response.data.totalCreated} sample NGOs!\n\nCreated NGOs:\n${response.data.created.map(ngo => `- ${ngo.name} (${ngo.city}) - ${ngo.capacity}kg/day`).join('\n')}`);
+      } else {
+        alert('Sample NGOs already exist or no new ones were created.');
+      }
+    } catch (err) {
+      setError('Failed to create sample NGOs');
+      console.error(err);
+      alert('Failed to create sample NGOs. Please try again.');
+    } finally {
+      setCreatingSampleNGOs(false);
     }
   };
 
@@ -335,7 +358,28 @@ const AdminDashboard = () => {
       {/* User Management Tab */}
       {activeTab === 'users' && (
         <div>
-          <h2 className="text-2xl font-semibold text-gray-700 mb-6">User Management</h2>
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-semibold text-gray-700">User Management</h2>
+            <button
+              onClick={handleCreateSampleNGOs}
+              disabled={creatingSampleNGOs}
+              className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:bg-green-400 transition-colors flex items-center space-x-2"
+            >
+              {creatingSampleNGOs ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <span>Creating...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                  </svg>
+                  <span>Create Sample NGOs</span>
+                </>
+              )}
+            </button>
+          </div>
           <div className="bg-white shadow-md rounded-lg overflow-x-auto">
             <table className="min-w-full leading-normal">
               <thead>

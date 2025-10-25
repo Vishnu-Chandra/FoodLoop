@@ -46,14 +46,15 @@ const DonorDashboard = () => {
         console.log('Fetching donations...');
         const response = await api.get('/donations/mydonations');
         console.log('Donations response:', response.data);
-        setMyDonations(response.data);
+        console.log('Filtered donations:', response.data.filter(donation => donation && donation._id));
+        setMyDonations(response.data.filter(donation => donation && donation._id));
         
         // Calculate stats
         const totalDonations = response.data.length;
-        const deliveredDonations = response.data.filter(d => d.status === 'Delivered').length;
-        const totalFoodSaved = response.data.reduce((sum, d) => sum + (d.weight || 0), 0);
-        const totalPeopleFed = response.data.reduce((sum, d) => sum + (d.peopleFed || 0), 0);
-        const totalCarbonSaved = response.data.reduce((sum, d) => sum + (d.carbonFootprintSaved || 0), 0);
+        const deliveredDonations = response.data.filter(d => d && d.status === 'Delivered').length;
+        const totalFoodSaved = response.data.reduce((sum, d) => sum + (d && d.weight ? d.weight : 0), 0);
+        const totalPeopleFed = response.data.reduce((sum, d) => sum + (d && d.peopleFed ? d.peopleFed : 0), 0);
+        const totalCarbonSaved = response.data.reduce((sum, d) => sum + (d && d.carbonFootprintSaved ? d.carbonFootprintSaved : 0), 0);
         
         setStats({
           totalDonations,
@@ -332,14 +333,14 @@ const DonorDashboard = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                {myDonations.map((donation) => (
+                {myDonations.filter(donation => donation && donation._id).map((donation) => (
               <div key={donation._id} className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow duration-300">
                 {/* Card Header */}
                 <div className="p-6 border-b border-gray-200">
                   <div className="flex justify-between items-start mb-4">
-                    <h3 className="text-lg font-semibold text-gray-900">{donation.itemName}</h3>
-                    <span className={`px-3 py-1 text-xs font-semibold rounded-full ${getStatusColor(donation.status)}`}>
-                        {donation.status}
+                    <h3 className="text-lg font-semibold text-gray-900">{donation.itemName || 'Unknown Item'}</h3>
+                    <span className={`px-3 py-1 text-xs font-semibold rounded-full ${getStatusColor(donation.status || 'Unknown')}`}>
+                        {donation.status || 'Unknown'}
                       </span>
                   </div>
                   
@@ -347,12 +348,12 @@ const DonorDashboard = () => {
                   <div className="mb-4">
                     <div className="flex justify-between text-sm text-gray-600 mb-2">
                       <span>Progress</span>
-                      <span>{getProgressPercentage(donation.status)}%</span>
+                      <span>{getProgressPercentage(donation.status || 'Unknown')}%</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div 
                         className="bg-green-600 h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${getProgressPercentage(donation.status)}%` }}
+                        style={{ width: `${getProgressPercentage(donation.status || 'Unknown')}%` }}
                       ></div>
                     </div>
                   </div>
@@ -361,7 +362,7 @@ const DonorDashboard = () => {
                   <div className="space-y-2 text-sm text-gray-600">
                     <div className="flex justify-between">
                       <span>Quantity:</span>
-                      <span className="font-medium">{typeof donation.quantity === 'object' ? JSON.stringify(donation.quantity) : donation.quantity}</span>
+                      <span className="font-medium">{typeof donation.quantity === 'object' ? JSON.stringify(donation.quantity) : (donation.quantity || 'N/A')}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Category:</span>
@@ -369,16 +370,16 @@ const DonorDashboard = () => {
                     </div>
                     <div className="flex justify-between">
                       <span>Food Type:</span>
-                      <span className="font-medium">{donation.foodType}</span>
+                      <span className="font-medium">{donation.foodType || 'N/A'}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Expiry:</span>
-                      <span className="font-medium">{new Date(donation.expiryDate).toLocaleDateString()}</span>
+                      <span className="font-medium">{donation.expiryDate ? new Date(donation.expiryDate).toLocaleDateString() : 'N/A'}</span>
                     </div>
                     {donation.weight && (
                       <div className="flex justify-between">
                         <span>Weight:</span>
-                        <span className="font-medium">{typeof donation.weight === 'object' ? JSON.stringify(donation.weight) : donation.weight} kg</span>
+                        <span className="font-medium">{typeof donation.weight === 'object' ? JSON.stringify(donation.weight) : (donation.weight || 'N/A')} kg</span>
                       </div>
                     )}
                   </div>
@@ -388,7 +389,7 @@ const DonorDashboard = () => {
                 <div className="p-6 bg-gray-50">
                   <div className="flex justify-between items-center mb-4">
                     <div className="text-sm text-gray-600">
-                      <p>Created: {new Date(donation.createdAt).toLocaleDateString()}</p>
+                      <p>Created: {donation.createdAt ? new Date(donation.createdAt).toLocaleDateString() : 'N/A'}</p>
                       {donation.claimedByNGO && (
                         <p>Claimed by: {typeof donation.claimedByNGO === 'object' && donation.claimedByNGO ? donation.claimedByNGO.name : 'Unknown'}</p>
                       )}
@@ -400,7 +401,7 @@ const DonorDashboard = () => {
 
                   {/* Action Buttons */}
                   <div className="flex space-x-2">
-                    {donation.status !== 'Uploaded' && (
+                    {(donation.status || 'Unknown') !== 'Uploaded' && (
                       <button
                         onClick={() => handleViewTracking(donation._id)}
                         className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300 text-sm font-medium"
@@ -409,7 +410,7 @@ const DonorDashboard = () => {
                       </button>
                     )}
                     
-                    {donation.status === 'Delivered' && !donation.donorFeedback && (
+                    {(donation.status || 'Unknown') === 'Delivered' && !donation.donorFeedback && (
                       <button
                         onClick={() => {
                           const rating = prompt('Rate this delivery (1-5):');
